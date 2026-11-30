@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>实验三（机械臂仿真三）五人组分工与联调看板</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card-bg: #141c2e;
+      --card-border: #23324d;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --primary: #38bdf8;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --purple: #c084fc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px;
+    }
+    header {
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 20px;
+    }
+    h1 { font-size: 1.75rem; color: var(--primary); margin-bottom: 8px; font-weight: 700; }
+    .meta-bar { display: flex; gap: 12px; font-size: 0.88rem; color: var(--text-muted); flex-wrap: wrap; }
+    .meta-tag { background: #1e293b; padding: 4px 10px; border-radius: 6px; border: 1px solid #334155; }
+    .alignment-note {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 0.88rem;
+      color: #bae6fd;
+    }
+    .dag-box {
+      background: #101726;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 24px;
+    }
+    .dag-title { font-size: 1rem; font-weight: 600; color: var(--primary); margin-bottom: 12px; }
+    .dag-flow { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .dag-node {
+      background: #1e293b;
+      border: 1px solid #3b82f6;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.84rem;
+      text-align: center;
+      flex: 1;
+      min-width: 170px;
+    }
+    .dag-node.done { border-color: var(--success); background: rgba(74, 222, 128, 0.08); }
+    .dag-arrow { color: var(--text-muted); font-weight: bold; font-size: 1.2rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; }
+    .role-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+    .role-card:hover { border-color: var(--primary); }
+    .role-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 10px;
+    }
+    .role-title { font-size: 1.1rem; font-weight: 700; }
+    .badge { font-size: 0.74rem; padding: 3px 8px; border-radius: 9999px; font-weight: 600; }
+    .badge-leader { background: rgba(56, 189, 248, 0.2); color: var(--primary); border: 1px solid var(--primary); }
+    .badge-a { background: rgba(74, 222, 128, 0.2); color: var(--success); border: 1px solid var(--success); }
+    .badge-b { background: rgba(251, 191, 36, 0.2); color: var(--warning); border: 1px solid var(--warning); }
+    .badge-c { background: rgba(192, 132, 252, 0.2); color: var(--purple); border: 1px solid var(--purple); }
+    .badge-d { background: rgba(248, 113, 113, 0.2); color: var(--danger); border: 1px solid var(--danger); }
+    .section-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); font-weight: 600; }
+    .prereq-box {
+      background: rgba(251, 191, 36, 0.08);
+      border-left: 3px solid var(--warning);
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      border-radius: 0 4px 4px 0;
+      color: #fef08a;
+    }
+    .prereq-box.ready {
+      background: rgba(74, 222, 128, 0.08);
+      border-left-color: var(--success);
+      color: #bbf7d0;
+    }
+    .code-box {
+      background: #090d16;
+      border: 1px solid #1e293b;
+      padding: 10px;
+      border-radius: 6px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    .todo-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 0.86rem; }
+    .todo-list li { display: flex; align-items: flex-start; gap: 8px; }
+    .todo-list input[type="checkbox"] { margin-top: 4px; accent-color: var(--primary); }
+    .report-tag {
+      background: rgba(192, 132, 252, 0.1);
+      border: 1px solid rgba(192, 132, 252, 0.3);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      color: #e9d5ff;
+    }
+    .copy-btn {
+      margin-top: auto;
+      padding: 8px 12px;
+      background: #1e293b;
+      color: var(--primary);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .copy-btn:hover { background: #273549; border-color: var(--primary); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>实验三（机械臂仿真三）五人组分工与联调看板</h1>
+    <div class="meta-bar">
+      <span class="meta-tag">主题：智能网关 · 路径规划 · 避障</span>
+      <span class="meta-tag">独立工程：作业与实验/实验三/Animation/</span>
+      <span class="meta-tag">技术栈：Three.js r186 + ES Module + Node 单测</span>
+      <span class="meta-tag">收官目标：扫描 → 抓取 → 避障 → 放置 全链路</span>
+    </div>
+  </header>
+
+  <div class="alignment-note">
+    <strong>职责平滑递进说明：</strong>实验三严格延续实验一（场景/FK）与实验二（IK/点动/标定/DSL/分析）的五人职责边界。组长（谷昔桐）已率先推进并交付上游核心底座（C-space 碰撞引擎 + A*/RRT/RRT* 规划器 + 智能网关状态机），组员 A～D 按函数契约并行开发，最后合流完成综合演示与对比实验。
+  </div>
+
+  <div class="dag-box">
+    <div class="dag-title">任务依赖 DAG（有向无环图）</div>
+    <div class="dag-flow">
+      <div class="dag-node done"><strong>阶段 0 · 组长底座（已启动）</strong><br>谷昔桐：C-space + A*/RRT* + 智能网关状态机</div>
+      <div class="dag-arrow">→</div>
+      <div class="dag-node"><strong>阶段 1 · 并行模块开发</strong><br>组员 A（网关 UI/3D 可视化）<br>组员 B（障碍工位/三段抓取）<br>组员 C（平滑/环绕/任务转 DSL）</div>
+      <div class="dag-arrow">→</div>
+      <div class="dag-node"><strong>阶段 2 · 全链路集成</strong><br>谷昔桐总装：扫描→抓取→避障→放置<br>端到端联调与异常转 ERROR 验证</div>
+      <div class="dag-arrow">→</div>
+      <div class="dag-node"><strong>阶段 3 · 对比评测与报告</strong><br>组员 D：≥30 次三组对比与录屏<br>谷昔桐：《实验三总报告》终稿统排</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- 组长 -->
+    <div class="role-card" data-role="谷昔桐（组长）">
+      <div class="role-header">
+        <span class="role-title">谷昔桐 · 智能网关与规划核心</span>
+        <span class="badge badge-leader">组长 / 底座与总装</span>
+      </div>
+      <div class="prereq-box ready">🟢 前置条件：无（上游底座，基于实验二终版克隆独立工程）</div>
+      <div>
+        <div class="section-title">负责代码文件</div>
+        <div class="code-box">js/cspace-collision.js
+js/path-planner.js
+js/smart-gateway.js
+js/robot-model.js（挂载 gateway / cspace / planner）
+js/tests/cspace-planner.test.mjs &amp; gateway.test.mjs</div>
+      </div>
+      <div>
+        <div class="section-title">核心函数与 I/O 契约</div>
+        <div class="code-box">createCSpaceChecker(api, obstacles, opts)
+  → { isConfigFree(q), isEdgeFree(qA,qB), getStats() }
+planAStar(startQ, goalQ, checker, opts)
+planRRT(startQ, goalQ, checker, opts)
+planRRTStar(startQ, goalQ, checker, opts)
+createSmartGateway(api, opts)
+  → IDLE / PLANNING / EXECUTING / DONE / ERROR</div>
+      </div>
+      <ul class="todo-list">
+        <li><input type="checkbox" checked> 克隆实验二终版至实验三独立工程并确认 11 组回归全通过</li>
+        <li><input type="checkbox" checked> 实现 C-space 全连杆+沿段离散防穿模碰撞查询器</li>
+        <li><input type="checkbox" checked> 实现固定种子 A* / RRT / RRT* 规划器（含收敛历史与超时兜底）</li>
+        <li><input type="checkbox" checked> 实现三层智能网关状态机与自然语言/JSON 解析入口</li>
+        <li><input type="checkbox"> 联调各组员模块并完成《实验三总报告》终稿统排</li>
+      </ul>
+      <div class="report-tag">📝 报告分工：第 1 章（网关架构与状态机）+ 第 2 章（C-space 与 A*/RRT* 算法）+ 终稿统排</div>
+      <button class="copy-btn" onclick="copyTask(this)">复制组长任务单</button>
+    </div>
+
+    <!-- 组员 A -->
+    <div class="role-card" data-role="迪丽努尔·阿力木（组员 A）">
+      <div class="role-header">
+        <span class="role-title">迪丽努尔·阿力木 · 网关前端与可视化</span>
+        <span class="badge badge-a">组员 A / 交互与视图</span>
+      </div>
+      <div class="prereq-box">🔵 前置条件：依赖组长提供的 gateway.subscribe() 与规划器 tree/path 输出格式</div>
+      <div>
+        <div class="section-title">负责代码文件</div>
+        <div class="code-box">js/gateway-panel.js
+js/planner-visualizer.js
+index.html（智能网关页签）
+css/style.css（状态灯与进度条样式）</div>
+      </div>
+      <div>
+        <div class="section-title">核心函数与 I/O 契约</div>
+        <div class="code-box">bindGatewayPanel(api, visualizer)
+createPlannerVisualizer(scene, api)
+  → { renderTree(tree), renderPath(pathQ, opts),
+      highlightCollision(point3D), clear() }</div>
+      </div>
+      <ul class="todo-list">
+        <li><input type="checkbox"> 搭建自然语言/JSON 任务提交界面与算法切换（A*/RRT/RRT*）</li>
+        <li><input type="checkbox"> 实现任务状态机指示灯（IDLE/PLANNING/EXECUTING/DONE/ERROR）与进度条</li>
+        <li><input type="checkbox"> 3D 可视化 RRT 搜索树、A* 扩展节点与规划末端轨迹线（成功/失败分色）</li>
+        <li><input type="checkbox"> 碰撞查询命中位置 3D 高亮标注与清理开关</li>
+      </ul>
+      <div class="report-tag">📝 报告分工：第 3 章（智能网关控制台交互设计与 3D 搜索可视化）</div>
+      <button class="copy-btn" onclick="copyTask(this)">复制组员 A 任务单</button>
+    </div>
+
+    <!-- 组员 B -->
+    <div class="role-card" data-role="张云乔（组员 B）">
+      <div class="role-header">
+        <span class="role-title">张云乔 · 避障工位与三段式抓取</span>
+        <span class="badge badge-b">组员 B / 工位与抓取</span>
+      </div>
+      <div class="prereq-box">🔵 前置条件：对齐组长 ObstacleSpec 障碍物结构，可先在 Workstation.js 独立建模自测</div>
+      <div>
+        <div class="section-title">负责代码文件</div>
+        <div class="code-box">js/Workstation.js（扩展障碍物 pillar_1/2 与 zone_B）
+js/grasp-planner.js
+js/tests/grasp-planner.test.mjs</div>
+      </div>
+      <div>
+        <div class="section-title">核心函数与 I/O 契约</div>
+        <div class="code-box">workstation.getObstacleSpecs() → ObstacleSpec[]
+workstation.setObstacleInflationVisible(flag, margin)
+workstation.getZoneBPose() → { position, quaternion }
+planThreeStageGrasp(targetSpec, opts)
+  → { preGrasp, grasp, lift }
+simulateEffortGrip(workstation, effortLimitN = 50)</div>
+      </div>
+      <ul class="todo-list">
+        <li><input type="checkbox"> 在工位场景添加柱状障碍 pillar_1 / pillar_2 与目标放置区 zone_B</li>
+        <li><input type="checkbox"> 实现障碍物半透明安全膨胀边界渲染开关</li>
+        <li><input type="checkbox"> 实现三段式抓取位姿生成（Pre-grasp → Grasp → Lift）</li>
+        <li><input type="checkbox"> 实现 EFFORT 50N 接触力控闭环仿真与碰撞正/反例测试</li>
+      </ul>
+      <div class="report-tag">📝 报告分工：第 4 章（避障工位建模、三段式抓取几何规划与力控仿真）</div>
+      <button class="copy-btn" onclick="copyTask(this)">复制组员 B 任务单</button>
+    </div>
+
+    <!-- 组员 C -->
+    <div class="role-card" data-role="刘倩竹（组员 C）">
+      <div class="role-header">
+        <span class="role-title">刘倩竹 · 后处理、环绕拍摄与任务分解</span>
+        <span class="badge badge-c">组员 C / 轨迹与编译</span>
+      </div>
+      <div class="prereq-box">🔵 前置条件：依赖组长路径输出 number[][] 与 checker.isEdgeFree，可用模拟路点先行自测</div>
+      <div>
+        <div class="section-title">负责代码文件</div>
+        <div class="code-box">js/path-smoother.js
+js/orbit-scanner.js
+js/task-decomposer.js
+js/tests/postprocess-orbit.test.mjs</div>
+      </div>
+      <div>
+        <div class="section-title">核心函数与 I/O 契约</div>
+        <div class="code-box">shortcutPath(pathQ, checker, opts)
+smoothPathBSpline(pathQ, opts)
+timeParameterizePath(pathQ, velLimits, opts)
+postProcessPath(pathQ, checker, opts) // 含逐点重验
+planOrbitScan(targetCenter, api, checker, opts)
+decomposeTaskToDSL(taskSpec, context)</div>
+      </div>
+      <ul class="todo-list">
+        <li><input type="checkbox"> 实现路径三步后处理（捷径裁剪 + B 样条平滑 + 时间参数化 + 1°重验碰撞）</li>
+        <li><input type="checkbox"> 实现 360° 环绕拍摄（球坐标参数化 + Look-At + 万向节锁保护 + 三重验证）</li>
+        <li><input type="checkbox"> 实现任务分解器：JSON 任务自动展开为实验二 MOVJ/MOVL/GRIP/WAIT DSL 程序</li>
+      </ul>
+      <div class="report-tag">📝 报告分工：第 5 章（路径平滑后处理、360° 环绕拍摄推导与任务分解转 DSL）</div>
+      <button class="copy-btn" onclick="copyTask(this)">复制组员 C 任务单</button>
+    </div>
+
+    <!-- 组员 D -->
+    <div class="role-card" data-role="王静（组员 D）">
+      <div class="role-header">
+        <span class="role-title">王静 · 三组对比实验与验收素材</span>
+        <span class="badge badge-d">组员 D / 评测与图表</span>
+      </div>
+      <div class="prereq-box">🔵 前置条件：组长底座就绪即可开跑前两组对比；组员 C 后处理就绪后补齐第三组对比</div>
+      <div>
+        <div class="section-title">负责代码文件</div>
+        <div class="code-box">js/analysis/planner-benchmark.js
+js/analysis/PlannerCharts.js</div>
+      </div>
+      <div>
+        <div class="section-title">核心函数与 I/O 契约</div>
+        <div class="code-box">runPlannerBenchmark(checker, startQ, goalQ, {
+  runs: 30, seedBase: 1000
+}) → { summary, trials, convergenceCurve, smoothingGain }
+renderBenchmarkCharts(containerEl, benchmarkResult)</div>
+      </div>
+      <ul class="todo-list">
+        <li><input type="checkbox"> 对比①：A* vs RRT*（规划时间、路径长度、碰撞查询次数，≥30 次中位数/分位数）</li>
+        <li><input type="checkbox"> 对比②：RRT vs RRT*（路径长度随采样数收敛曲线，验证渐近最优性）</li>
+        <li><input type="checkbox"> 对比③：平滑前 vs 平滑后（长度缩短率与重新碰撞验证通过率）</li>
+        <li><input type="checkbox"> 汇总 IK 验证指标并录制“扫描→抓取→避障→放置”综合演示视频</li>
+      </ul>
+      <div class="report-tag">📝 报告分工：第 6 章（三组规划器对比实验图表、指标分析与综合演示验收）</div>
+      <button class="copy-btn" onclick="copyTask(this)">复制组员 D 任务单</button>
+    </div>
+  </div>
+
+  <script>
+    function copyTask(btn) {
+      const card = btn.closest('.role-card');
+      const role = card.dataset.role;
+      const boxes = [...card.querySelectorAll('.code-box')].map(el => el.textContent.trim());
+      const todos = [...card.querySelectorAll('.todo-list li')].map(li => '- ' + li.textContent.trim()).join('\n');
+      const report = card.querySelector('.report-tag').textContent.trim();
+      const text = `【实验三任务单 · ${role}】\n\n[负责文件]\n${boxes[0]}\n\n[接口契约]\n${boxes[1]}\n\n[待办清单]\n${todos}\n\n${report}`;
+      navigator.clipboard?.writeText(text).then(() => {
+        const old = btn.textContent;
+        btn.textContent = '已复制到剪贴板 ✓';
+        setTimeout(() => btn.textContent = old, 1600);
+      });
+    }
+  </script>
+</body>
+</html>
